@@ -1,0 +1,11 @@
+{
+  "name": "soc-ai",
+  "version": "1.0.0",
+  "description": "SecureCode AI (SOC-AI) — Developer: Yashi Goel",
+  "scripts": {
+    "start": "bash start.sh",
+    "dev": "bash start.sh"
+  },
+  "author": "Yashi Goel",
+  "license": "MIT"
+}
