@@ -1,0 +1,55 @@
+{
+  "model_name": "Random Forest Classifier",
+  "dataset": "DiverseVul (RAID 2023 Benchmark)",
+  "dataset_version": "v1.2 (Merged C/C++ & Python)",
+  "author": "Yashi Goel",
+  "trained_at": "2026-11-29T17:46:14.869500+00:00",
+  "sample_count": 30,
+  "metrics": {
+    "accuracy": 75.0,
+    "precision": 75.0,
+    "recall": 75.0,
+    "f1_score": 75.0
+  },
+  "confusion_matrix": {
+    "true_negatives": 3,
+    "false_positives": 1,
+    "false_negatives": 1,
+    "true_positives": 3
+  },
+  "anomaly_model": {
+    "name": "Isolation Forest (Outlier Analysis)",
+    "contamination_rate": 0.08,
+    "status": "CALIBRATED_ACTIVE"
+  },
+  "feature_weights": [
+    {
+      "name": "User-Controlled Inputs",
+      "importance": 0.22
+    },
+    {
+      "name": "Dynamic SQL Interpolation",
+      "importance": 0.28
+    },
+    {
+      "name": "Shell Command Execution",
+      "importance": 0.18
+    },
+    {
+      "name": "Path Traversal & FS Calls",
+      "importance": 0.12
+    },
+    {
+      "name": "Insecure Deserialization",
+      "importance": 0.08
+    },
+    {
+      "name": "Weak Cryptographic Hashes",
+      "importance": 0.05
+    },
+    {
+      "name": "Hardcoded Token Signatures",
+      "importance": 0.07
+    }
+  ]
+}

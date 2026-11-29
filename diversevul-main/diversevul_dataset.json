@@ -1,0 +1,212 @@
+[
+  {
+    "func": "int execute_query(char *user_input) {\n  char query[1024];\n  sprintf(query, \"SELECT * FROM accounts WHERE id = '%s'\", user_input);\n  return db_exec(query);\n}",
+    "target": 1,
+    "cwe": ["CWE-89"],
+    "project": "database_driver",
+    "description": "SQL Injection via sprintf concatenation"
+  },
+  {
+    "func": "int execute_query_safe(int user_id) {\n  sqlite3_stmt *stmt;\n  sqlite3_prepare_v2(db, \"SELECT * FROM accounts WHERE id = ?\", -1, &stmt, NULL);\n  sqlite3_bind_int(stmt, 1, user_id);\n  return sqlite3_step(stmt);\n}",
+    "target": 0,
+    "cwe": [],
+    "project": "database_driver",
+    "description": "Safe parameterized SQLite query"
+  },
+  {
+    "func": "void render_profile(char *bio) {\n  char html[2048];\n  sprintf(html, \"<div class='bio'>%s</div>\", bio);\n  send_response(html);\n}",
+    "target": 1,
+    "cwe": ["CWE-79"],
+    "project": "web_server",
+    "description": "Cross-Site Scripting via unescaped HTML template rendering"
+  },
+  {
+    "func": "void render_profile_safe(char *bio) {\n  char *escaped = html_entities_encode(bio);\n  char html[2048];\n  snprintf(html, sizeof(html), \"<div class='bio'>%s</div>\", escaped);\n  send_response(html);\n  free(escaped);\n}",
+    "target": 0,
+    "cwe": [],
+    "project": "web_server",
+    "description": "Safe HTML entity encoded rendering"
+  },
+  {
+    "func": "int process_file_transfer(char *filename) {\n  char cmd[512];\n  sprintf(cmd, \"tar -xzf %s -C /tmp/uploads\", filename);\n  return system(cmd);\n}",
+    "target": 1,
+    "cwe": ["CWE-78"],
+    "project": "archive_daemon",
+    "description": "Command Injection via unsanitized system() invocation"
+  },
+  {
+    "func": "int process_file_transfer_safe(char *filename) {\n  if (!validate_filename_whitelist(filename)) return -1;\n  char *args[] = {\"/usr/bin/tar\", \"-xzf\", filename, \"-C\", \"/tmp/uploads\", NULL};\n  return execv(args[0], args);\n}",
+    "target": 0,
+    "cwe": [],
+    "project": "archive_daemon",
+    "description": "Safe execv execution with argument array and whitelist"
+  },
+  {
+    "func": "FILE* get_user_document(char *user_path) {\n  char full_path[512];\n  snprintf(full_path, sizeof(full_path), \"/var/data/docs/%s\", user_path);\n  return fopen(full_path, \"r\");\n}",
+    "target": 1,
+    "cwe": ["CWE-22"],
+    "project": "document_server",
+    "description": "Path Traversal vulnerability allowing ../ access"
+  },
+  {
+    "func": "FILE* get_user_document_safe(char *user_path) {\n  char full_path[512];\n  char canonical[PATH_MAX];\n  snprintf(full_path, sizeof(full_path), \"/var/data/docs/%s\", user_path);\n  realpath(full_path, canonical);\n  if (strncmp(canonical, \"/var/data/docs/\", 15) != 0) return NULL;\n  return fopen(canonical, \"r\");\n}",
+    "target": 0,
+    "cwe": [],
+    "project": "document_server",
+    "description": "Safe canonical path boundary verification"
+  },
+  {
+    "func": "void verify_credentials(char *password, char *hash) {\n  unsigned char digest[16];\n  MD5((unsigned char*)password, strlen(password), digest);\n  compare_hashes(digest, hash);\n}",
+    "target": 1,
+    "cwe": ["CWE-327"],
+    "project": "auth_core",
+    "description": "Use of broken cryptographic hash function MD5"
+  },
+  {
+    "func": "void verify_credentials_safe(char *password, char *hash) {\n  argon2id_verify(hash, password, strlen(password));\n}",
+    "target": 0,
+    "cwe": [],
+    "project": "auth_core",
+    "description": "Secure password verification using Argon2id"
+  },
+  {
+    "func": "void load_user_object(char *serialized_data) {\n  PyObject *pickle = PyImport_ImportModule(\"pickle\");\n  PyObject *loads = PyObject_GetAttrString(pickle, \"loads\");\n  PyObject *res = PyObject_CallFunction(loads, \"s\", serialized_data);\n}",
+    "target": 1,
+    "cwe": ["CWE-502"],
+    "project": "rpc_server",
+    "description": "Insecure Deserialization of untrusted pickle stream"
+  },
+  {
+    "func": "void load_user_object_safe(char *json_data) {\n  cJSON *json = cJSON_Parse(json_data);\n  validate_json_schema(json);\n}",
+    "target": 0,
+    "cwe": [],
+    "project": "rpc_server",
+    "description": "Safe structured JSON parsing with schema validation"
+  },
+  {
+    "func": "void copy_buffer(char *src) {\n  char dest[64];\n  strcpy(dest, src);\n}",
+    "target": 1,
+    "cwe": ["CWE-120"],
+    "project": "string_utils",
+    "description": "Classic Buffer Overflow via unbounded strcpy"
+  },
+  {
+    "func": "void copy_buffer_safe(char *src) {\n  char dest[64];\n  strncpy(dest, src, sizeof(dest) - 1);\n  dest[sizeof(dest) - 1] = '\\0';\n}",
+    "target": 0,
+    "cwe": [],
+    "project": "string_utils",
+    "description": "Safe bounded string copy with null termination"
+  },
+  {
+    "func": "int parse_user_offset(int length, int offset) {\n  int total = length + offset;\n  return malloc(total);\n}",
+    "target": 1,
+    "cwe": ["CWE-190"],
+    "project": "memory_mgr",
+    "description": "Integer Overflow leading to heap allocation wraparound"
+  },
+  {
+    "func": "int parse_user_offset_safe(int length, int offset) {\n  if (length < 0 || offset < 0 || length > INT_MAX - offset) return NULL;\n  return malloc(length + offset);\n}",
+    "target": 0,
+    "cwe": [],
+    "project": "memory_mgr",
+    "description": "Safe integer addition with bounds checking"
+  },
+  {
+    "func": "char* read_auth_token() {\n  return \"sec_mock_token_hardcoded_dummy_9988\";\n}",
+    "target": 1,
+    "cwe": ["CWE-798"],
+    "project": "cloud_client",
+    "description": "Use of Hardcoded Credentials"
+  },
+  {
+    "func": "char* read_auth_token_safe() {\n  return getenv(\"GITHUB_API_TOKEN\");\n}",
+    "target": 0,
+    "cwe": [],
+    "project": "cloud_client",
+    "description": "Safe credential extraction from environment variables"
+  },
+  {
+    "func": "void handle_request(UserSession *session) {\n  free(session);\n  log_activity(session->username);\n}",
+    "target": 1,
+    "cwe": ["CWE-416"],
+    "project": "session_daemon",
+    "description": "Use After Free memory vulnerability"
+  },
+  {
+    "func": "void handle_request_safe(UserSession *session) {\n  log_activity(session->username);\n  free(session);\n  session = NULL;\n}",
+    "target": 0,
+    "cwe": [],
+    "project": "session_daemon",
+    "description": "Safe memory free after usage with pointer nullification"
+  },
+  {
+    "func": "void deref_pointer(Config *cfg) {\n  printf(\"Value: %s\", cfg->name);\n}",
+    "target": 1,
+    "cwe": ["CWE-476"],
+    "project": "config_parser",
+    "description": "NULL Pointer Dereference without null check"
+  },
+  {
+    "func": "void deref_pointer_safe(Config *cfg) {\n  if (cfg != NULL && cfg->name != NULL) {\n    printf(\"Value: %s\", cfg->name);\n  }\n}",
+    "target": 0,
+    "cwe": [],
+    "project": "config_parser",
+    "description": "Safe null check before pointer dereference"
+  },
+  {
+    "func": "def query_order(order_id):\n  query = f'SELECT * FROM orders WHERE id = {order_id}'\n  cursor.execute(query)",
+    "target": 1,
+    "cwe": ["CWE-89"],
+    "project": "order_service",
+    "description": "Python f-string SQL Injection"
+  },
+  {
+    "func": "def query_order_safe(order_id):\n  query = 'SELECT * FROM orders WHERE id = %s'\n  cursor.execute(query, (order_id,))",
+    "target": 0,
+    "cwe": [],
+    "project": "order_service",
+    "description": "Python parameterized SQL query"
+  },
+  {
+    "func": "def execute_maintenance(script):\n  subprocess.Popen(f'python3 {script}', shell=True)",
+    "target": 1,
+    "cwe": ["CWE-78"],
+    "project": "admin_portal",
+    "description": "Python shell=True Command Injection"
+  },
+  {
+    "func": "def execute_maintenance_safe(script):\n  if script not in ALLOWED_SCRIPTS: raise ValueError()\n  subprocess.run(['python3', script], shell=False)",
+    "target": 0,
+    "cwe": [],
+    "project": "admin_portal",
+    "description": "Python safe subprocess with argument list"
+  },
+  {
+    "func": "def render_user_input(comment):\n  return Markup(f'<p>{comment}</p>')",
+    "target": 1,
+    "cwe": ["CWE-79"],
+    "project": "forum_app",
+    "description": "Flask/Jinja Markup XSS Injection"
+  },
+  {
+    "func": "def render_user_input_safe(comment):\n  return escape(comment)",
+    "target": 0,
+    "cwe": [],
+    "project": "forum_app",
+    "description": "Flask/Jinja HTML entity safe escape"
+  },
+  {
+    "func": "def get_avatar(user_id):\n  return open(f'/var/www/avatars/{user_id}.png', 'rb').read()",
+    "target": 1,
+    "cwe": ["CWE-22"],
+    "project": "avatar_service",
+    "description": "Path Traversal via unsanitized filename interpolation"
+  },
+  {
+    "func": "def get_avatar_safe(user_id):\n  safe_name = os.path.basename(user_id)\n  full_path = os.path.abspath(os.path.join(AVATAR_DIR, f'{safe_name}.png'))\n  if not full_path.startswith(AVATAR_DIR): raise PermissionError()\n  return open(full_path, 'rb').read()",
+    "target": 0,
+    "cwe": [],
+    "project": "avatar_service",
+    "description": "Safe path normalization and directory jail"
+  }
+]

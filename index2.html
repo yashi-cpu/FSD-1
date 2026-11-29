@@ -370,10 +370,133 @@
 
         }
 
+        /* =========================
+           EXERCISE 3: EVENT HANDLING
+           STYLES
+        ========================= */
+
+        /* Scroll Progress Bar (scroll event) */
+        .scroll-progress {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 3px;
+            width: 0%;
+            background: linear-gradient(90deg, #7cff9b, #3cffa0, #00ff6a);
+            z-index: 9999;
+            transition: width 0.1s linear;
+            box-shadow: 0 0 12px rgba(124,255,155,0.5);
+        }
+
+        /* Toast Notifications (load event) */
+        .event-toast {
+            position: fixed;
+            top: 24px;
+            right: 24px;
+            z-index: 9998;
+            background: rgba(5,15,8,0.92);
+            border: 1px solid rgba(124,255,155,0.25);
+            backdrop-filter: blur(20px);
+            border-radius: 16px;
+            padding: 16px 24px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            color: #7cff9b;
+            transform: translateX(120%);
+            transition: transform 0.5s cubic-bezier(0.34,1.56,0.64,1);
+            box-shadow: 0 10px 40px rgba(0,0,0,0.4), 0 0 30px rgba(124,255,155,0.05);
+            max-width: 360px;
+        }
+        .event-toast.show { transform: translateX(0); }
+        .event-toast .toast-title { font-weight: 600; margin-bottom: 4px; color: #fff; font-size: 13px; }
+        .event-toast .toast-body { color: rgba(255,255,255,0.5); font-size: 11px; line-height: 1.5; }
+
+        /* Custom Context Menu (contextmenu event) */
+        .custom-context-menu {
+            position: fixed; z-index: 10000;
+            background: rgba(5,15,8,0.95); border: 1px solid rgba(124,255,155,0.2);
+            backdrop-filter: blur(20px); border-radius: 14px;
+            padding: 6px; min-width: 210px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5), 0 0 20px rgba(124,255,155,0.05);
+            display: none; font-family: 'JetBrains Mono', monospace;
+        }
+        .ctx-menu-item {
+            padding: 10px 16px; font-size: 11px; color: rgba(255,255,255,0.7);
+            border-radius: 8px; cursor: pointer;
+            display: flex; align-items: center; gap: 10px; transition: all 0.15s;
+        }
+        .ctx-menu-item:hover { background: rgba(124,255,155,0.1); color: #7cff9b; }
+        .ctx-menu-divider { height: 1px; background: rgba(255,255,255,0.06); margin: 4px 8px; }
+
+        /* Viewport Indicator (resize event) */
+        .viewport-indicator {
+            position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+            z-index: 9996; background: rgba(5,15,8,0.85);
+            border: 1px solid rgba(124,255,155,0.15);
+            backdrop-filter: blur(12px); border-radius: 20px;
+            padding: 6px 16px; font-family: 'JetBrains Mono', monospace;
+            font-size: 10px; color: rgba(255,255,255,0.4);
+            opacity: 0; transition: opacity 0.3s; pointer-events: none;
+        }
+        .viewport-indicator.visible { opacity: 1; }
+
+        /* Focus Glow on Inputs (focus/blur events) */
+        .input-focus-glow {
+            box-shadow: 0 0 0 2px rgba(124,255,155,0.3), 0 0 20px rgba(124,255,155,0.1) !important;
+            border-color: #7cff9b !important;
+        }
+
+        /* Card Hover Glow (mouseover/mouseout events) */
+        .card-event-glow {
+            box-shadow: 0 0 40px rgba(124,255,155,0.12), 0 25px 70px rgba(0,0,0,0.3) !important;
+            border-color: rgba(124,255,155,0.3) !important;
+        }
+
+        /* Keyboard Hint (keydown event) */
+        .keyboard-hint {
+            position: fixed; bottom: 24px; left: 24px; z-index: 9996;
+            background: rgba(5,15,8,0.85); border: 1px solid rgba(124,255,155,0.12);
+            backdrop-filter: blur(12px); border-radius: 12px;
+            padding: 10px 16px; font-family: 'JetBrains Mono', monospace;
+            font-size: 10px; color: rgba(255,255,255,0.35);
+            opacity: 0; transform: translateY(10px);
+            transition: all 0.3s ease; pointer-events: none;
+        }
+        .keyboard-hint.visible { opacity: 1; transform: translateY(0); }
+        .keyboard-hint kbd {
+            display: inline-block; padding: 2px 6px; border-radius: 4px;
+            background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15);
+            color: #7cff9b; font-size: 9px; margin: 0 2px;
+        }
+
+        /* Double-click Expanded Card (dblclick event) */
+        .card-expanded {
+            background: linear-gradient(145deg, rgba(20,50,28,0.9), rgba(5,15,8,0.9)) !important;
+        }
+        .card-expanded .card-expand-content { max-height: 200px; opacity: 1; margin-top: 16px; }
+        .card-expand-content {
+            max-height: 0; opacity: 0; overflow: hidden;
+            transition: all 0.4s ease;
+        }
+
     </style>
 </head>
 
 <body>
+
+<!-- EXERCISE 3: EVENT HANDLING — UI ELEMENTS -->
+
+<!-- Scroll Progress Bar (scroll event) -->
+<div id="scrollProgress" class="scroll-progress"></div>
+
+<!-- Toast Notification Container (load event) -->
+<div id="toastContainer"></div>
+
+<!-- Viewport Indicator (resize event) -->
+<div id="viewportIndicator" class="viewport-indicator">VIEWPORT</div>
+
+<!-- Keyboard Shortcut Hint (keydown event) -->
+<div id="keyboardHint" class="keyboard-hint">Press any key...</div>
 
 <!-- =====================================================
      HERO SECTION
@@ -708,6 +831,22 @@
         </div>
 
 
+        <!-- SCAN TYPE SELECTOR (change event demo) -->
+        <div class="mt-10 flex flex-wrap items-center gap-4">
+            <label class="text-xs font-mono text-white/40 tracking-widest">SCAN MODE:</label>
+            <select id="scanTypeSelect"
+                class="bg-black/40 border border-green-400/20 rounded-xl px-4 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-[#7cff9b] transition-all cursor-pointer">
+                <option value="full">🔍 Full Deep Scan</option>
+                <option value="quick">⚡ Quick Scan</option>
+                <option value="deps">📦 Dependency Audit</option>
+                <option value="secrets">🔑 Secret Detection</option>
+            </select>
+            <span id="scanTypeDisplay" class="text-xs font-mono text-green-300/60 transition-opacity" style="opacity:0">
+                Select a scan mode
+            </span>
+        </div>
+
+
         <!-- SCANNER CARDS -->
 
         <div
@@ -778,6 +917,8 @@
                                 <input id="githubRepoUrl" type="url" placeholder="https://github.com/owner/repository"
                                     class="w-full bg-black/40 border border-green-400/20 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#7cff9b] font-mono transition-all placeholder:text-white/20" />
                             </div>
+                            <!-- Character Count (input event demo) -->
+                            <div id="charCountDisplay" class="text-[10px] font-mono text-white/30 mt-1.5 ml-1 transition-colors">0 / 100 characters</div>
                         </div>
 
                         <div class="grid grid-cols-2 gap-3">
@@ -1351,6 +1492,23 @@
     </div>
 
 </footer>
+
+
+<!-- =====================================================
+     CUSTOM CONTEXT MENU (contextmenu event)
+===================================================== -->
+
+<div id="customContextMenu" class="custom-context-menu">
+    <div class="ctx-menu-item" data-action="home">🏠 Go to Home</div>
+    <div class="ctx-menu-item" data-action="scan">🔍 Open Scanner</div>
+    <div class="ctx-menu-divider"></div>
+    <div class="ctx-menu-item" data-action="theme">🎨 Toggle Theme</div>
+    <div class="ctx-menu-item" data-action="fullscreen">⛶  Fullscreen</div>
+    <div class="ctx-menu-divider"></div>
+    <div class="ctx-menu-item" style="color:rgba(255,255,255,0.25);cursor:default;font-size:9px">
+        SOC-AI v2.0 — Security Platform
+    </div>
+</div>
 
 
 <!-- =====================================================
@@ -2021,6 +2179,317 @@
             setTimeout(() => closeAuthModalBtn.click(), 800);
         }
     });
+
+    /* =====================================================
+       EXERCISE 3: JAVASCRIPT EVENT HANDLING
+       =====================================================
+       12 Unique Events Demonstrated:
+       1.  load         — Welcome toast on page load
+       2.  input        — Live char count on GitHub URL
+       3.  mouseover    — Capability card glow effect
+       4.  mouseout     — Capability card restore
+       5.  focus        — Form field security highlight
+       6.  blur         — Form field un-highlight
+       7.  keydown      — Keyboard shortcut display
+       8.  scroll       — Progress bar at page top
+       9.  resize       — Viewport dimension indicator
+       10. dblclick     — Expand capability card details
+       11. contextmenu  — Custom right-click menu
+       12. change       — Scan type dropdown selector
+    ===================================================== */
+
+
+    /* ─── TOAST NOTIFICATION SYSTEM ─── */
+    function showToast(title, body, duration = 4000) {
+        const container = document.getElementById('toastContainer');
+        if (!container) return;
+        const toast = document.createElement('div');
+        toast.className = 'event-toast';
+        toast.innerHTML = `
+            <div class="toast-title">${title}</div>
+            <div class="toast-body">${body}</div>
+        `;
+        container.appendChild(toast);
+        requestAnimationFrame(() => requestAnimationFrame(() => toast.classList.add('show')));
+        setTimeout(() => {
+            toast.classList.remove('show');
+            setTimeout(() => toast.remove(), 500);
+        }, duration);
+    }
+
+
+    /* ═══════════════════════════════════════════════════
+       EVENT 1: LOAD
+       Fires when the entire page (images, styles, etc.)
+       has finished loading.
+       Purpose: Welcome the user and show system status.
+    ═══════════════════════════════════════════════════ */
+    window.addEventListener('load', () => {
+        showToast(
+            '🛡️ SOC-AI Security Engine',
+            'System initialized successfully. All security modules are active. Welcome to SOC-AI.'
+        );
+    });
+
+
+    /* ═══════════════════════════════════════════════════
+       EVENT 2: INPUT
+       Fires every time the value of an input changes
+       (on each keystroke).
+       Purpose: Live character count & URL validation
+       on the GitHub Repository URL field.
+    ═══════════════════════════════════════════════════ */
+    const githubUrlInputEvt = document.getElementById('githubRepoUrl');
+    const charCountDisplay = document.getElementById('charCountDisplay');
+
+    if (githubUrlInputEvt && charCountDisplay) {
+        githubUrlInputEvt.addEventListener('input', (e) => {
+            const len = e.target.value.length;
+            let display = `${len} / 100 characters`;
+            let color = len > 80 ? '#ff6464' : len > 0 ? '#7cff9b' : 'rgba(255,255,255,0.3)';
+
+            if (len > 10) {
+                const valid = /github\.com\/[\w-]+\/[\w.-]+/.test(e.target.value);
+                display += valid ? '  ✓ Valid URL' : '  ✗ Invalid format';
+                color = valid ? '#7cff9b' : '#ff6464';
+            }
+
+            charCountDisplay.textContent = display;
+            charCountDisplay.style.color = color;
+        });
+    }
+
+
+    /* ═══════════════════════════════════════════════════
+       EVENT 3 & 4: MOUSEOVER / MOUSEOUT
+       Fires when the mouse pointer enters / leaves
+       an element.
+       Purpose: Highlight capability cards with a green
+       security-glow effect on hover.
+    ═══════════════════════════════════════════════════ */
+    const capabilityCards = document.querySelectorAll('#features .feature-card');
+
+    capabilityCards.forEach((card, index) => {
+        card.addEventListener('mouseover', () => {
+            card.classList.add('card-event-glow');
+            card.style.transform = 'translateY(-8px) scale(1.02)';
+        });
+
+        card.addEventListener('mouseout', () => {
+            card.classList.remove('card-event-glow');
+            if (!card.classList.contains('card-expanded')) {
+                card.style.transform = '';
+            }
+        });
+    });
+
+
+    /* ═══════════════════════════════════════════════════
+       EVENT 5 & 6: FOCUS / BLUR
+       Fires when an input field gains / loses focus.
+       Purpose: Highlight auth form fields with a green
+       security glow when the user clicks into them.
+    ═══════════════════════════════════════════════════ */
+    const formInputs = document.querySelectorAll('#authModal input');
+
+    formInputs.forEach(input => {
+        input.addEventListener('focus', () => {
+            input.classList.add('input-focus-glow');
+            const label = input.previousElementSibling
+                ? input.previousElementSibling.textContent.trim()
+                : input.type.toUpperCase();
+            showToast('🔒 Field Active', `Editing: ${label}`, 2000);
+        });
+
+        input.addEventListener('blur', () => {
+            input.classList.remove('input-focus-glow');
+        });
+    });
+
+
+    /* ═══════════════════════════════════════════════════
+       EVENT 7: KEYDOWN
+       Fires when a key is pressed down.
+       Purpose: Show pressed key in a floating indicator
+       and handle keyboard shortcuts (Escape to close
+       modals).
+    ═══════════════════════════════════════════════════ */
+    const keyboardHint = document.getElementById('keyboardHint');
+    let keyHintTimeout;
+
+    window.addEventListener('keydown', (e) => {
+        /* Escape key closes any open modal */
+        if (e.key === 'Escape') {
+            if (authModal && authModal.style.display === 'flex') {
+                closeAuthModalBtn.click();
+            }
+            if (aiFixModal && aiFixModal.style.display === 'flex') {
+                closeAiModal.click();
+            }
+            const ctxMenu = document.getElementById('customContextMenu');
+            if (ctxMenu) ctxMenu.style.display = 'none';
+        }
+
+        /* Show a floating keyboard indicator */
+        if (keyboardHint) {
+            keyboardHint.classList.add('visible');
+            keyboardHint.innerHTML = `Key pressed: <kbd>${e.key}</kbd>`
+                + (e.ctrlKey ? ' + <kbd>Ctrl</kbd>' : '')
+                + (e.shiftKey ? ' + <kbd>Shift</kbd>' : '');
+            clearTimeout(keyHintTimeout);
+            keyHintTimeout = setTimeout(() => keyboardHint.classList.remove('visible'), 1500);
+        }
+    });
+
+
+    /* ═══════════════════════════════════════════════════
+       EVENT 8: SCROLL
+       Fires when the page is scrolled.
+       Purpose: Update a green progress bar at the very
+       top of the page showing scroll percentage.
+    ═══════════════════════════════════════════════════ */
+    const scrollProgress = document.getElementById('scrollProgress');
+
+    window.addEventListener('scroll', () => {
+        const scrollTop = window.scrollY;
+        const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+        const progress = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
+
+        if (scrollProgress) scrollProgress.style.width = `${progress}%`;
+    });
+
+
+    /* ═══════════════════════════════════════════════════
+       EVENT 9: RESIZE (enhanced)
+       Fires when the browser window is resized.
+       Purpose: Show a floating indicator with the
+       current viewport dimensions.
+       Note: The canvas resize handler already exists;
+       this adds a user-facing viewport display.
+    ═══════════════════════════════════════════════════ */
+    const viewportIndicator = document.getElementById('viewportIndicator');
+    let resizeTimeout;
+
+    window.addEventListener('resize', () => {
+        if (viewportIndicator) {
+            viewportIndicator.classList.add('visible');
+            viewportIndicator.textContent = `VIEWPORT: ${window.innerWidth} × ${window.innerHeight}px`;
+            clearTimeout(resizeTimeout);
+            resizeTimeout = setTimeout(() => viewportIndicator.classList.remove('visible'), 2000);
+        }
+    });
+
+
+    /* ═══════════════════════════════════════════════════
+       EVENT 10: DBLCLICK (double click)
+       Fires when an element is double-clicked.
+       Purpose: Expand capability cards to show
+       additional details about each security feature.
+    ═══════════════════════════════════════════════════ */
+    const expandData = [
+        'Uses pattern matching and AST analysis to detect SQL injection, XSS, CSRF, and 50+ vulnerability types across multiple languages including JavaScript, Python, Java, and C/C++.',
+        'Employs a trained neural network model that classifies code patterns with 96% accuracy, providing risk scores and confidence levels for each detected threat.',
+        'Generates PDF and JSON security reports with CVSS scores, remediation steps, code fix suggestions, and executive summaries for team leads and stakeholders.'
+    ];
+
+    capabilityCards.forEach((card, index) => {
+        /* Inject expandable content into each card */
+        const expandDiv = document.createElement('div');
+        expandDiv.className = 'card-expand-content';
+        expandDiv.innerHTML = `
+            <div class="text-xs font-mono text-green-300/40 mb-2">MODULE SPECIFICATIONS</div>
+            <p class="text-sm text-white/50 leading-relaxed">${expandData[index] || 'Additional details available after analysis.'}</p>
+        `;
+        card.appendChild(expandDiv);
+
+        card.addEventListener('dblclick', () => {
+            card.classList.toggle('card-expanded');
+            const expanded = card.classList.contains('card-expanded');
+            showToast(
+                expanded ? '📖 Module Details Expanded' : '📕 Module Details Collapsed',
+                `Capability card ${index + 1} ${expanded ? 'expanded' : 'collapsed'}.`,
+                2500
+            );
+        });
+    });
+
+
+    /* ═══════════════════════════════════════════════════
+       EVENT 11: CONTEXTMENU (right-click)
+       Fires when the user right-clicks on the page.
+       Purpose: Show a custom SOC-AI context menu
+       with security-themed navigation options.
+    ═══════════════════════════════════════════════════ */
+    const customContextMenu = document.getElementById('customContextMenu');
+
+    document.addEventListener('contextmenu', (e) => {
+        const target = e.target.closest('.section, .hero, footer');
+        if (!target || !customContextMenu) return;
+
+        e.preventDefault();
+        customContextMenu.style.display = 'block';
+        customContextMenu.style.left = `${Math.min(e.clientX, window.innerWidth - 230)}px`;
+        customContextMenu.style.top = `${Math.min(e.clientY, window.innerHeight - 260)}px`;
+    });
+
+    /* Close context menu on any left click */
+    document.addEventListener('click', () => {
+        if (customContextMenu) customContextMenu.style.display = 'none';
+    });
+
+    /* Context menu action handlers */
+    document.querySelectorAll('.ctx-menu-item[data-action]').forEach(item => {
+        item.addEventListener('click', () => {
+            const action = item.dataset.action;
+            if (action === 'scan')  document.getElementById('scanner')?.scrollIntoView({ behavior: 'smooth' });
+            if (action === 'home')  window.scrollTo({ top: 0, behavior: 'smooth' });
+            if (action === 'theme') {
+                const isInverted = document.body.style.filter === 'invert(1) hue-rotate(180deg)';
+                document.body.style.filter = isInverted ? '' : 'invert(1) hue-rotate(180deg)';
+            }
+            if (action === 'fullscreen') {
+                if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+                else document.exitFullscreen();
+            }
+            customContextMenu.style.display = 'none';
+        });
+    });
+
+
+    /* ═══════════════════════════════════════════════════
+       EVENT 12: CHANGE
+       Fires when the value of a select/input element
+       is committed (differs from 'input').
+       Purpose: Update the scan mode display when the
+       user selects a different scan type.
+    ═══════════════════════════════════════════════════ */
+    const scanTypeSelect = document.getElementById('scanTypeSelect');
+    const scanTypeDisplay = document.getElementById('scanTypeDisplay');
+
+    if (scanTypeSelect) {
+        scanTypeSelect.addEventListener('change', (e) => {
+            const selected = e.target.value;
+            const labels = {
+                full:    '🔍 Full Deep Scan — All vulnerability categories',
+                quick:   '⚡ Quick Scan — Critical vulnerabilities only',
+                deps:    '📦 Dependency Audit — Supply chain analysis',
+                secrets: '🔑 Secret Detection — API keys & credentials'
+            };
+
+            if (scanTypeDisplay) {
+                scanTypeDisplay.textContent = labels[selected] || '';
+                scanTypeDisplay.style.opacity = '1';
+            }
+
+            showToast('🔄 Scan Mode Updated', labels[selected] || selected, 2500);
+        });
+    }
+
+
+    /* ═══════════════════════════════════════════════════
+       END OF EXERCISE 3 EVENT HANDLING
+    ═══════════════════════════════════════════════════ */
+
 
     const canvas =
         document.getElementById("canvas");
