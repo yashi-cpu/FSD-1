@@ -13,8 +13,12 @@ import uuid
 import datetime
 import io
 import json
+import requests
 from typing import Optional, List, Dict, Any
 from contextlib import asynccontextmanager
+from dotenv import load_dotenv
+
+load_dotenv()
 
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Query, Response, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -83,12 +87,24 @@ class UpdateStatusRequest(BaseModel):
     status: str  # OPEN, IN_REVIEW, RESOLVED
 
 class ExplainRequest(BaseModel):
-    finding_id: str
+    finding_id: Optional[str] = None
+    type: Optional[str] = "Vulnerability"
+    title: Optional[str] = None
+    cwe: Optional[str] = None
+    severity: Optional[str] = None
     code_snippet: Optional[str] = None
+    description: Optional[str] = None
+    api_key: Optional[str] = None
 
 class RemediateRequest(BaseModel):
-    finding_id: str
-    type: str
+    finding_id: Optional[str] = None
+    type: Optional[str] = "Vulnerability"
+    title: Optional[str] = None
+    cwe: Optional[str] = None
+    severity: Optional[str] = None
+    code_snippet: Optional[str] = None
+    description: Optional[str] = None
+    api_key: Optional[str] = None
 
 
 # 0. DATABASE STATUS TELEMETRY
@@ -441,23 +457,166 @@ async def download_archive(scan_id: str):
         raise HTTPException(status_code=404, detail=f"GridFS retrieval failed: {e}")
 
 
-# 7. AI EXPLANATION & REMEDIATION (Section 8)
+# 7. AI EXPLANATION & REMEDIATION (Section 8 with Google Gemini API)
+def call_gemini_remediation(title: str, cwe: str, severity: str, description: str, code_snippet: str, api_key: str) -> dict:
+    """Queries Google Gemini API for intelligent code remediation suggestions."""
+    models = ["gemini-1.5-flash", "gemini-2.0-flash", "gemini-1.5-pro"]
+    headers = {"Content-Type": "application/json"}
+    prompt = f"""You are a senior Application Security and DevSecOps engineer.
+A security vulnerability was flagged in the codebase:
+- Title: {title or 'Security Finding'}
+- CWE: {cwe or 'CWE-Unknown'}
+- Severity: {severity or 'HIGH'}
+- Description: {description or 'Potentially exploitable execution sink'}
+- Vulnerable Code Snippet:
+```
+{code_snippet or '// No code snippet provided'}
+```
+
+Provide a high-quality remediation strategy and secure drop-in replacement code.
+Respond with ONLY valid raw JSON (no surrounding markdown block, no backticks):
+{{
+  "explanation": "Detailed explanation of why the vulnerability occurs and how the fix neutralizes the threat.",
+  "fixed_code": "The complete secure code snippet replacing the vulnerable code.",
+  "recommendation": "Key developer best practice takeaway."
+}}
+"""
+    body = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"}
+    }
+
+    last_error = None
+    for model_name in models:
+        try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
+            resp = requests.post(url, headers=headers, json=body, timeout=12)
+            if resp.status_code == 200:
+                data = resp.json()
+                candidates = data.get("candidates", [])
+                if candidates:
+                    text = candidates[0].get("content", {}).get("parts", [{}])[0].get("text", "")
+                    clean_text = text.strip()
+                    if clean_text.startswith("```json"):
+                        clean_text = clean_text[7:]
+                    elif clean_text.startswith("```"):
+                        clean_text = clean_text[3:]
+                    if clean_text.endswith("```"):
+                        clean_text = clean_text[:-3]
+                    return json.loads(clean_text.strip())
+            else:
+                last_error = f"HTTP {resp.status_code}: {resp.text[:120]}"
+        except Exception as e:
+            last_error = str(e)
+            continue
+
+    raise RuntimeError(f"Gemini API request failed: {last_error}")
+
+
 @app.post("/api/ai/explain")
 def ai_explain(req: ExplainRequest):
+    gemini_key = req.api_key or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    if gemini_key:
+        try:
+            gemini_res = call_gemini_remediation(
+                title=req.title or req.type or "Vulnerability Analysis",
+                cwe=req.cwe or "",
+                severity=req.severity or "HIGH",
+                description=req.description or "",
+                code_snippet=req.code_snippet or "",
+                api_key=gemini_key
+            )
+            return {
+                "status": "success",
+                "provider": "Google Gemini AI",
+                "finding_id": req.finding_id,
+                "explanation": gemini_res.get("explanation"),
+                "risk_level": req.severity or "HIGH",
+                "attack_vector": req.title or req.type or "Security Sink"
+            }
+        except Exception as e:
+            print(f"[Gemini Explain Notice]: {e}")
+
     return {
         "finding_id": req.finding_id,
+        "provider": "SOC-AI Curated Rules",
         "explanation": "Untrusted input directly reaches an unparameterized database execution sink. This allows attackers to bypass authentication and alter database queries.",
         "risk_level": "CRITICAL",
         "attack_vector": "Remote SQL Injection"
     }
 
+
 @app.post("/api/ai/remediate")
 def ai_remediate(req: RemediateRequest):
-    return {
-        "finding_id": req.finding_id,
-        "remediation_code": "// SECURE: Parameterized Query\nconst query = 'SELECT id, username, email FROM users WHERE id = ?';\nconst [rows] = await db.execute(query, [userId]);",
-        "recommendation": "Use prepared statements with placeholder bindings."
-    }
+    gemini_key = req.api_key or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    if gemini_key:
+        try:
+            gemini_res = call_gemini_remediation(
+                title=req.title or req.type or "Security Vulnerability",
+                cwe=req.cwe or "",
+                severity=req.severity or "HIGH",
+                description=req.description or "",
+                code_snippet=req.code_snippet or "",
+                api_key=gemini_key
+            )
+            return {
+                "status": "success",
+                "provider": "Google Gemini AI",
+                "finding_id": req.finding_id,
+                "remediation_code": gemini_res.get("fixed_code", "// Secure implementation"),
+                "explanation": gemini_res.get("explanation", "AI analyzed vulnerability and generated safe patch."),
+                "recommendation": gemini_res.get("recommendation", "Apply defense-in-depth principles.")
+            }
+        except Exception as e:
+            print(f"[Gemini Remediate Notice]: {e}. Using rule-based fallback.")
+
+    # Contextual Fallback based on CWE or vulnerability type
+    v_type = (req.title or req.type or req.cwe or "").lower()
+    if "sql" in v_type or "cwe-89" in v_type:
+        return {
+            "status": "success",
+            "provider": "SOC-AI Curated Rules",
+            "finding_id": req.finding_id,
+            "remediation_code": "// SECURE: Parameterized Query with Prepared Statements\nconst query = 'SELECT id, username, email FROM users WHERE id = ?';\nconst [rows] = await db.execute(query, [userId]);",
+            "explanation": "Untrusted input directly reaches dynamic string concatenation in the query builder. Use parameterized queries with placeholder bindings (? or $1) to prevent SQL Injection.",
+            "recommendation": "Never concatenate user input directly into SQL strings. Always use parameterized prepared statements or an ORM."
+        }
+    elif "xss" in v_type or "cwe-79" in v_type:
+        return {
+            "status": "success",
+            "provider": "SOC-AI Curated Rules",
+            "finding_id": req.finding_id,
+            "remediation_code": "// SECURE: Sanitize input with DOMPurify\nimport DOMPurify from 'dompurify';\nelement.innerHTML = DOMPurify.sanitize(userProvidedHtml);",
+            "explanation": "Direct assignment to innerHTML allows arbitrary script injection. Use DOMPurify to strip dangerous HTML tags and script elements.",
+            "recommendation": "Use textContent or framework-safe JSX text bindings rather than raw innerHTML."
+        }
+    elif "command" in v_type or "rce" in v_type or "cwe-78" in v_type:
+        return {
+            "status": "success",
+            "provider": "SOC-AI Curated Rules",
+            "finding_id": req.finding_id,
+            "remediation_code": "// SECURE: Spawn direct process with argument array\nconst { execFile } = require('child_process');\nexecFile('/usr/bin/tar', ['-xzf', safePath], (err, stdout) => {\n  if (err) console.error(err);\n});",
+            "explanation": "child_process.exec passes user input to the OS shell, enabling command chaining (; or |). Use execFile with explicit argument arrays and shell=False.",
+            "recommendation": "Avoid invoking shell interpreters (sh, bash). Pass discrete argument arrays directly to execFile."
+        }
+    elif "path" in v_type or "cwe-22" in v_type:
+        return {
+            "status": "success",
+            "provider": "SOC-AI Curated Rules",
+            "finding_id": req.finding_id,
+            "remediation_code": "// SECURE: Path Normalization & Jail\nconst safePath = path.resolve(UPLOAD_DIR, path.basename(req.query.file));\nif (!safePath.startsWith(UPLOAD_DIR)) throw new Error('Path traversal attempt detected');",
+            "explanation": "Unsanitized file paths permit directory traversal (../). Extract the basename and verify that path.resolve remains within the target root directory.",
+            "recommendation": "Canonicalize paths and strictly enforce directory boundary checks."
+        }
+    else:
+        return {
+            "status": "success",
+            "provider": "SOC-AI Curated Rules",
+            "finding_id": req.finding_id,
+            "remediation_code": "// SECURE: Validated & Sanitized Implementation\nconst sanitizedInput = validateInput(req.body.data);\nexecuteOperation(sanitizedInput);",
+            "explanation": "Input validation and safe API boundaries neutralize untrusted data before reaching dangerous execution sinks.",
+            "recommendation": "Apply strict schema validation and follow principle of least privilege."
+        }
 
 @app.get("/api/reports/{scan_id}")
 async def get_report(scan_id: str):
