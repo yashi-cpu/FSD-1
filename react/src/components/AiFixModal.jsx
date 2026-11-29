@@ -25,13 +25,13 @@ export default function AiFixModal({ isOpen, threat, onClose, showToast }) {
 
   const explanation = isSample
     ? 'This is a sample AI remediation demo. Connect your Python ML model backend or scan code to receive live fixes.'
-    : threat.fix_explanation || threat.description || 'AI-generated remediation patch.';
+    : threat.fix_explanation || threat.remediation?.explanation || threat.description || 'AI-generated remediation patch.';
 
   const code = isSample
     ? `// SECURE: Parameterized Query with Prepared Statements
 const query = 'SELECT id, username, email FROM users WHERE id = ?';
 const [rows] = await db.execute(query, [userId]);`
-    : threat.fixed_code || threat.fix_code || '// Secure implementation\n// Parameterize input and apply validation.';
+    : threat.fixed_code || threat.fix_code || threat.remediation?.fixed_code || '// Secure implementation\n// Parameterize input and apply validation.';
 
   const handleCopy = () => {
     navigator.clipboard.writeText(code).then(() => {
