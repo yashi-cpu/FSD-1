@@ -12,6 +12,10 @@ import zipfile
 import tempfile
 from typing import Dict, List, Any
 
+# Custom Security Exception
+class SecurityError(Exception):
+    pass
+
 # Safe ZIP Archive Extraction (Prevents Zip-Slip vulnerability)
 def safe_extract_zip(zip_path: str, extract_to: str, max_files: int = 500, max_size_bytes: int = 50 * 1024 * 1024) -> List[str]:
     extracted_files = []

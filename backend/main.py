@@ -12,10 +12,11 @@ import os
 import uuid
 import datetime
 import io
+import json
 from typing import Optional, List, Dict, Any
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Query, Response
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Query, Response, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
@@ -129,6 +130,7 @@ async def get_database_status():
 
 # 1. AUTHENTICATION (MongoDB `users` collection)
 @app.post("/api/auth/register")
+@app.post("/api/auth/signup")
 async def register(req: RegisterRequest):
     try:
         db = get_db()
@@ -140,7 +142,7 @@ async def register(req: RegisterRequest):
             "name": req.name,
             "email": req.email,
             "password_hash": "sha256$" + req.password,  # demo hash
-            "created_at": datetime.datetime.utcnow().isoformat()
+            "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat()
         }
         res = await db.users.insert_one(user_doc)
         return {
@@ -193,7 +195,7 @@ async def create_project(req: ProjectCreateRequest):
     new_proj = {
         "project_name": req.project_name,
         "repository_url": req.repository_url,
-        "created_at": datetime.datetime.utcnow().isoformat()
+        "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat()
     }
     try:
         db = get_db()
@@ -208,15 +210,27 @@ async def create_project(req: ProjectCreateRequest):
 
 # 3. SCAN INITIATION WITH GRIDFS & MONGODB
 @app.post("/api/scans")
-async def create_scan(file: Optional[UploadFile] = File(None), code_payload: Optional[ScanCodeRequest] = None):
+async def create_scan(
+    request: Request,
+    file: Optional[UploadFile] = File(None),
+    filename: Optional[str] = Form(None),
+    code: Optional[str] = Form(None)
+):
     scan_id = f"scan-{uuid.uuid4().hex[:8]}"
     project_name = "Uploaded Source"
     code_content = ""
     gridfs_file_id = None
 
-    # Handle Uploaded File (GridFS chunked storage)
-    if file:
-        project_name = file.filename
+    content_type = request.headers.get("content-type", "")
+    if "application/json" in content_type:
+        try:
+            body = await request.json()
+            project_name = body.get("filename", "code_snippet.py")
+            code_content = body.get("code", "")
+        except Exception:
+            pass
+    elif file is not None:
+        project_name = file.filename or "Uploaded Source"
         content_bytes = await file.read()
         try:
             code_content = content_bytes.decode("utf-8", errors="ignore")
@@ -227,17 +241,16 @@ async def create_scan(file: Optional[UploadFile] = File(None), code_payload: Opt
         try:
             fs = get_gridfs()
             gridfs_file_id = await fs.upload_from_stream(
-                filename=f"{scan_id}_{file.filename}",
+                filename=f"{scan_id}_{project_name}",
                 source=io.BytesIO(content_bytes),
                 metadata={"scan_id": scan_id, "size": len(content_bytes), "content_type": file.content_type}
             )
             gridfs_file_id = str(gridfs_file_id)
         except Exception as e:
             print(f"[GridFS Warning] Could not stream to GridFS: {e}")
-
-    elif code_payload:
-        project_name = code_payload.filename
-        code_content = code_payload.code
+    elif code:
+        project_name = filename or "code_snippet.py"
+        code_content = code
 
     # ML Vulnerability Prediction (Section 5)
     ml_result = ml_engine.predict_vulnerability(code_content)
@@ -327,8 +340,8 @@ async def create_scan(file: Optional[UploadFile] = File(None), code_payload: Opt
         }
     ]
 
-    now_iso = datetime.datetime.utcnow().isoformat()
-    now_dt = datetime.datetime.utcnow()
+    now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    now_dt = datetime.datetime.now(datetime.timezone.utc)
 
     # Complete MongoDB Scan Document
     scan_doc = {
@@ -400,7 +413,7 @@ async def update_finding_status(finding_id: str, req: UpdateStatusRequest):
         db = get_db()
         res = await db.findings.update_one(
             {"id": finding_id},
-            {"$set": {"status": new_status, "updated_at": datetime.datetime.utcnow().isoformat()}}
+            {"$set": {"status": new_status, "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}}
         )
         return {"status": "success", "finding_id": finding_id, "new_status": new_status, "modified": res.modified_count}
     except Exception:
@@ -453,7 +466,7 @@ async def get_report(scan_id: str):
         "author": "Yashi Goel",
         "platform": "SecureCode AI (SOC-AI)",
         "database": "MongoDB 7.0 (WiredTiger Engine)",
-        "generated_at": datetime.datetime.utcnow().isoformat()
+        "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat()
     }
 
 
@@ -476,4 +489,5 @@ async def get_ml_metrics():
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+    backend_dir = os.path.dirname(os.path.abspath(__file__))
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True, app_dir=backend_dir)

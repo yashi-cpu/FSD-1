@@ -3,7 +3,7 @@
   "dataset": "DiverseVul (RAID 2023 Benchmark)",
   "dataset_version": "v1.2 (Merged C/C++ & Python)",
   "author": "Yashi Goel",
-  "trained_at": "2026-11-29T17:46:14.869500+00:00",
+  "trained_at": "2026-11-29T18:01:48.869983+00:00",
   "sample_count": 30,
   "metrics": {
     "accuracy": 75.0,

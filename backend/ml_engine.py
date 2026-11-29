@@ -36,18 +36,20 @@ class VulnerabilityMLEngine:
                 print(f"[-] Could not load model bundle: {e}")
 
     def extract_features(self, code_text: str) -> dict:
-        """Extract quantifiable code features from source code according to Section 5.1."""
+        """Extract quantifiable code features from source code according to Section 5.1 & DiverseVul benchmark."""
         code_str = str(code_text)
         code_lower = code_str.lower()
         
-        user_input_count = sum([code_str.count(k) for k in ["request.", "req.body", "req.query", "input(", "user_input", "sys.argv"]])
-        sql_concat_count = 1 if any(k in code_str for k in ["SELECT ", "INSERT ", "UPDATE ", "DELETE "]) and ("+" in code_str or "%s" in code_str or "sprintf" in code_str) else 0
-        shell_exec_count = sum([code_str.count(k) for k in ["os.system", "subprocess.Popen", "child_process.exec", "system(", "popen("]])
-        fs_ops_count = sum([code_str.count(k) for k in ["fopen", "open(", "readFile", "createReadStream", "fs."]])
+        user_input_count = sum([code_str.count(k) for k in ["req.body", "request.", "req.params", "input(", "user_input", "argv", "sprintf"]])
+        sql_concat_count = 1 if any(k in code_str for k in ["SELECT ", "INSERT ", "UPDATE ", "DELETE "]) and ("+" in code_str or "%s" in code_str or "sprintf" in code_str or "f'" in code_str or "f\"" in code_str) else 0
+        shell_exec_count = sum([code_str.count(k) for k in ["system(", "popen(", "exec(", "child_process", "subprocess", "shell=True"]])
+        fs_ops_count = sum([code_str.count(k) for k in ["fopen", "open(", "readFile", "snprintf", "realpath"]])
         deserialization_count = sum([code_str.count(k) for k in ["pickle.loads", "yaml.load", "unserialize", "readObject"]])
         weak_crypto_count = 1 if any(k in code_lower for k in ["md5", "sha1", "des", "rc4"]) else 0
-        credentials_count = sum([code_str.count(k) for k in ["sk_live_", "AKIA", "ghp_", "password =", "api_key", "secret"]])
-        code_len_factor = min(len(code_str) / 1000.0, 5.0)
+        credentials_count = sum([code_str.count(k) for k in ["api_key", "secret", "password =", "token =", "ghp_"]])
+        buffer_ops_count = sum([code_str.count(k) for k in ["strcpy", "strcat", "sprintf", "gets"]])
+        pointer_ops_count = sum([code_str.count(k) for k in ["free(", "->", "malloc("]])
+        code_len_factor = min(len(code_str) / 500.0, 5.0)
 
         return {
             "user_controlled_inputs": user_input_count,
@@ -57,6 +59,8 @@ class VulnerabilityMLEngine:
             "unsafe_deserialization": deserialization_count,
             "weak_crypto_functions": weak_crypto_count,
             "hardcoded_credentials": credentials_count,
+            "buffer_operations": buffer_ops_count,
+            "pointer_operations": pointer_ops_count,
             "code_length_factor": round(code_len_factor, 2)
         }
 
@@ -64,14 +68,16 @@ class VulnerabilityMLEngine:
         """Run ML prediction pipeline on code text using trained models or heuristics."""
         features = self.extract_features(code_text)
         feature_vec = np.array([[
-            features["user_controlled_inputs"],
-            features["unparameterized_queries"],
-            features["shell_command_executions"],
-            features["filesystem_operations"],
-            features["unsafe_deserialization"],
-            features["weak_crypto_functions"],
-            features["hardcoded_credentials"],
-            features["code_length_factor"]
+            float(features["user_controlled_inputs"]),
+            float(features["unparameterized_queries"]),
+            float(features["shell_command_executions"]),
+            float(features["filesystem_operations"]),
+            float(features["unsafe_deserialization"]),
+            float(features["weak_crypto_functions"]),
+            float(features["hardcoded_credentials"]),
+            float(features["buffer_operations"]),
+            float(features["pointer_operations"]),
+            float(features["code_length_factor"])
         ]])
 
         vulnerability_prob = 0.5
@@ -101,7 +107,7 @@ class VulnerabilityMLEngine:
 
         # Fallback heuristic calculation if model not present
         if self.rf_model is None:
-            risk_weight = np.sum(feature_vec[0] * np.array([1.5, 3.0, 3.5, 1.2, 3.0, 1.0, 2.5, 0.5]))
+            risk_weight = np.sum(feature_vec[0] * np.array([1.5, 3.0, 3.5, 1.2, 3.0, 1.0, 2.5, 2.0, 1.8, 0.5]))
             vulnerability_prob = round(min(0.98, max(0.04, 1.0 / (1.0 + np.exp(-0.4 * (risk_weight - 4.0))))), 3)
             predicted_label = "POTENTIALLY_VULNERABLE" if vulnerability_prob > 0.5 else "LOW_RISK"
             anomaly_score = round(-0.45 - (vulnerability_prob * 0.35), 2)
