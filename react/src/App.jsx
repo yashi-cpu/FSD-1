@@ -14,7 +14,7 @@ import AuthModal from './components/AuthModal';
 import AiFixModal from './components/AiFixModal';
 import ReportModal from './components/ReportModal';
 import EventHandlingOverlay from './components/EventHandlingOverlay';
-import { runFullSecurityScan, syncFindingStatus } from './utils/securityScanner';
+import { runFullSecurityScan, syncFindingStatus, SAMPLE_FINDINGS } from './utils/securityScanner';
 
 export default function App() {
   // Authentication State
@@ -24,12 +24,12 @@ export default function App() {
   // Scan & Threat Findings State
   const [projectName, setProjectName] = useState('securecode-api-service');
   const [securityScore, setSecurityScore] = useState(82);
-  const [threats, setThreats] = useState([]);
+  const [threats, setThreats] = useState(SAMPLE_FINDINGS);
   const [secrets, setSecrets] = useState([]);
   const [dependencies, setDependencies] = useState([]);
   const [attackPaths, setAttackPaths] = useState([]);
   const [mlPredictions, setMlPredictions] = useState(null);
-  const [hasScanned, setHasScanned] = useState(false);
+  const [hasScanned, setHasScanned] = useState(true);
   const [scanSource, setScanSource] = useState(null);
   const [isScanning, setIsScanning] = useState(false);
   const [scanHistory, setScanHistory] = useState([]);

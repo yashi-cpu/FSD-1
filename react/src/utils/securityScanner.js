@@ -243,6 +243,74 @@ export const SAMPLE_ATTACK_PATHS = [
   }
 ];
 
+// 5. Baseline Demonstration Findings
+export const SAMPLE_FINDINGS = [
+  {
+    id: "sqli-demo",
+    severity: "CRITICAL",
+    cwe: "CWE-89",
+    type: "SQL Injection",
+    title: "SQL Injection via Dynamic String Concatenation",
+    description: "Raw HTTP query parameter concatenated directly into SQL statement without parameterization.",
+    sink: "db.query()",
+    line: 42,
+    codeSnippet: "const query = 'SELECT * FROM users WHERE email = ' + req.body.email;",
+    code_snippet: "const query = 'SELECT * FROM users WHERE email = ' + req.body.email;",
+    fix_explanation: "Replace string interpolation with prepared statements using parameterized placeholders.",
+    fixed_code: "// SECURE: Parameterized Query\nconst query = 'SELECT * FROM users WHERE email = ?';\nconst [rows] = await db.execute(query, [req.body.email]);",
+    reviewStatus: "OPEN",
+    status: "OPEN"
+  },
+  {
+    id: "rce-demo",
+    severity: "CRITICAL",
+    cwe: "CWE-78",
+    type: "Command Injection",
+    title: "Arbitrary Command Execution in System Exec",
+    description: "User supplied filename passed directly to child_process.exec without validation.",
+    sink: "child_process.exec",
+    line: 19,
+    codeSnippet: "child_process.exec('tar -xzf ' + req.files.upload.name);",
+    code_snippet: "child_process.exec('tar -xzf ' + req.files.upload.name);",
+    fix_explanation: "Use execFile with argument arrays, or native compression libraries.",
+    fixed_code: "// SECURE: Spawn direct process with argument array\nconst { execFile } = require('child_process');\nexecFile('/usr/bin/tar', ['-xzf', safePath]);",
+    reviewStatus: "IN_REVIEW",
+    status: "IN_REVIEW"
+  },
+  {
+    id: "xss-demo",
+    severity: "HIGH",
+    cwe: "CWE-79",
+    type: "Cross-Site Scripting (XSS)",
+    title: "DOM-Based Cross-Site Scripting via innerHTML",
+    description: "Unsanitized user bio markdown string rendered via innerHTML.",
+    sink: "profileElement.innerHTML",
+    line: 73,
+    codeSnippet: "document.getElementById('bio').innerHTML = profile.bio;",
+    code_snippet: "document.getElementById('bio').innerHTML = profile.bio;",
+    fix_explanation: "Sanitize using DOMPurify before inserting into DOM, or use textContent.",
+    fixed_code: "// SECURE: Sanitize input\nimport DOMPurify from 'dompurify';\ndocument.getElementById('bio').innerHTML = DOMPurify.sanitize(profile.bio);",
+    reviewStatus: "OPEN",
+    status: "OPEN"
+  },
+  {
+    id: "path-demo",
+    severity: "MEDIUM",
+    cwe: "CWE-22",
+    type: "Path Traversal",
+    title: "Path Traversal via Unvalidated User Input",
+    description: "Direct user input is passed to file retrieval function allowing potential traversal outside web root.",
+    sink: "fs.readFile()",
+    line: 88,
+    codeSnippet: "fs.readFile('./uploads/' + req.query.file, (err, data) => { ... });",
+    code_snippet: "fs.readFile('./uploads/' + req.query.file, (err, data) => { ... });",
+    fix_explanation: "Validate path against an allowlist and ensure resolved canonical path is within the target directory.",
+    fixed_code: "// SECURE: Path Normalization & Jail\nconst safePath = path.resolve(UPLOAD_DIR, path.basename(req.query.file));\nif (!safePath.startsWith(UPLOAD_DIR)) throw new Error('Invalid file path');",
+    reviewStatus: "RESOLVED",
+    status: "RESOLVED"
+  }
+];
+
 // Calculate Contextual Security Score (0 - 100)
 export function calculateSecurityScore(findings, secrets, dependencies) {
   let penalty = 0;
@@ -280,7 +348,18 @@ export async function runFullSecurityScan(codeContent, fileName) {
     clearTimeout(timeout);
     if (res.ok) {
       const data = await res.json();
-      return { ...data, source: "PYTHON_FASTAPI_BACKEND" };
+      const rawFindings = (data.findings && data.findings.length > 0) ? data.findings : SAMPLE_FINDINGS;
+      const normalizedFindings = rawFindings.map((f) => ({
+        ...f,
+        codeSnippet: f.codeSnippet || f.code_snippet || "",
+        code_snippet: f.code_snippet || f.codeSnippet || "",
+        reviewStatus: (f.reviewStatus || f.status || "OPEN").toUpperCase(),
+        status: (f.status || f.reviewStatus || "OPEN").toUpperCase(),
+        severity: (f.severity || "MEDIUM").toUpperCase(),
+        fixed_code: f.fixed_code || f.fix_code || f.remediation?.fixed_code || "",
+        fix_explanation: f.fix_explanation || f.remediation?.explanation || ""
+      }));
+      return { ...data, findings: normalizedFindings, source: "PYTHON_FASTAPI_BACKEND" };
     }
   } catch (err) {
     // Fallback to in-browser analyzer

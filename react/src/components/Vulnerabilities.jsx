@@ -12,13 +12,17 @@ export default function Vulnerabilities({
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const filteredThreats = threats.filter((t) => {
+  const filteredThreats = (threats || []).filter((t) => {
+    if (!t) return false;
+    const severity = (t.severity || 'LOW').toUpperCase();
+    const status = (t.reviewStatus || t.status || 'OPEN').toUpperCase();
+
     // Severity Filter
-    if (severityFilter !== 'all' && t.severity.toUpperCase() !== severityFilter.toUpperCase()) {
+    if (severityFilter !== 'all' && severity !== severityFilter.toUpperCase()) {
       return false;
     }
     // Review Status Filter
-    if (statusFilter !== 'all' && (t.reviewStatus || 'OPEN').toUpperCase() !== statusFilter.toUpperCase()) {
+    if (statusFilter !== 'all' && status !== statusFilter.toUpperCase()) {
       return false;
     }
     // Search Query
@@ -60,12 +64,12 @@ export default function Vulnerabilities({
   };
 
   const handleStatusCycle = (threat) => {
-    const current = threat.reviewStatus || 'OPEN';
+    const current = threat.reviewStatus || threat.status || 'OPEN';
     const next = current === 'OPEN' ? 'IN_REVIEW' : current === 'IN_REVIEW' ? 'RESOLVED' : 'OPEN';
     if (onUpdateStatus) {
       onUpdateStatus(threat.id, next);
       if (showToast) {
-        showToast('🔄 Finding Status Updated', `${threat.title}: ${next}`, 2000);
+        showToast('🔄 Finding Status Updated', `${threat.title || threat.type}: ${next}`, 2000);
       }
     }
   };
@@ -137,27 +141,18 @@ export default function Vulnerabilities({
 
         {/* RESULTS CONTAINER */}
         <div className="space-y-4">
-          {!hasScanned ? (
+          {filteredThreats.length === 0 ? (
             <div className="feature-card rounded-[28px] p-12 text-center border border-dashed border-green-400/20">
               <div className="w-16 h-16 mx-auto rounded-full border border-green-400/20 flex items-center justify-center text-green-400 text-2xl font-mono mb-4">
                 🛡️
               </div>
               <h3 className="text-xl font-light text-white mb-2">
-                Awaiting Code Analysis
+                {(!threats || threats.length === 0) ? 'Awaiting Code Analysis' : 'No matching vulnerabilities found'}
               </h3>
               <p className="text-sm text-white/35 max-w-md mx-auto">
-                Upload a source-code ZIP file above and click <span className="green font-medium">START ANALYSIS</span> to run
-                the ML & AST threat detection engine.
-              </p>
-            </div>
-          ) : filteredThreats.length === 0 ? (
-            <div className="feature-card rounded-[28px] p-10 text-center border border-green-400/20">
-              <div className="text-3xl mb-3">✓</div>
-              <h4 className="text-lg text-white font-light">
-                No matching vulnerabilities found
-              </h4>
-              <p className="text-xs text-white/40 mt-1 font-mono">
-                No findings match the current filter or search criteria.
+                {(!threats || threats.length === 0)
+                  ? 'Upload a source-code ZIP file above and click START ANALYSIS to run the ML & AST threat detection engine.'
+                  : 'No findings match the current filter or search criteria. Try clicking "ALL" filters.'}
               </p>
             </div>
           ) : (
@@ -169,7 +164,7 @@ export default function Vulnerabilities({
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                   <div className="flex flex-wrap items-center gap-3">
                     <span className={`text-xs font-mono px-3 py-1 rounded-full border ${getSeverityStyle(threat.severity)}`}>
-                      {threat.severity}
+                      {threat.severity || 'MEDIUM'}
                     </span>
                     {threat.cwe && (
                       <span className="text-xs font-mono px-2.5 py-0.5 rounded border border-white/10 text-white/40">
@@ -188,10 +183,10 @@ export default function Vulnerabilities({
                       type="button"
                       title="Click to cycle review status"
                       className={`text-[11px] font-mono px-3 py-1 rounded-full border transition-all ${getStatusBadge(
-                        threat.reviewStatus
+                        threat.reviewStatus || threat.status
                       )}`}
                     >
-                      ● {threat.reviewStatus || 'OPEN'} (CLICK TO CHANGE)
+                      ● {threat.reviewStatus || threat.status || 'OPEN'} (CLICK TO CHANGE)
                     </button>
 
                     <button
@@ -210,12 +205,12 @@ export default function Vulnerabilities({
                 </p>
 
                 {/* SINK & CODE PREVIEW */}
-                {threat.codeSnippet && (
+                {(threat.codeSnippet || threat.code_snippet) && (
                   <div className="bg-black/60 border border-green-400/10 rounded-xl p-3.5 font-mono text-xs text-red-300/90 overflow-x-auto">
                     <div className="text-[10px] text-white/30 mb-1">
-                      AFFECTED CODE (Line {threat.line}) • Sink: {threat.sink || 'Dynamic Execution'}
+                      AFFECTED CODE (Line {threat.line || 1}) • Sink: {threat.sink || 'Dynamic Execution'}
                     </div>
-                    <code>{threat.codeSnippet}</code>
+                    <code>{threat.codeSnippet || threat.code_snippet}</code>
                   </div>
                 )}
               </div>
